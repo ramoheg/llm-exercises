@@ -4,11 +4,14 @@ from dotenv import load_dotenv
 
 
 def get_reply(client: Anthropic, messages: list[MessageParam]) -> str:
-    response = client.messages.create(
+    with client.messages.stream(
         model="claude-haiku-5-5", max_tokens=1000, messages=messages
-    )
+    ) as stream:
+        for text in stream.text_stream:
+            print(text, end="", flush=True)
 
-    return "".join(block.text for block in response.content if block.type == "text")
+        print()
+        return stream.get_final_text()
 
 
 def main() -> None:
@@ -17,20 +20,19 @@ def main() -> None:
     messages: list[MessageParam] = []
 
     while True:
-        user_input: str = input("You: ")
+        user_input: str = input("You: ").strip()
 
-        if user_input.strip().lower() == "quit":
+        if user_input.lower() == "quit":
             break
 
-        if not user_input.strip():
+        if not user_input:
             continue
 
         messages.append({"role": "user", "content": user_input})
 
+        print("Claude: ", end="")
         reply: str = get_reply(client, messages)
         messages.append({"role": "assistant", "content": reply})
-
-        print(f"Claude: {reply}")
 
 
 if __name__ == "__main__":
